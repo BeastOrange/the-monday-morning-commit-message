@@ -1,10 +1,16 @@
-"""Make.fun bounty entry for:
-'The Monday Morning Commit Message' (slug: u-carbon-forge-the-monday-morning-commit-message-e1c0ff59)
+"""The Monday Morning Commit Message bounty entry.
+
+Writes a single-sentence git commit message explaining why production broke on
+Monday morning to /output/entry.txt and prints it to stdout.
 """
 
 import os
 from pathlib import Path
 
+# Why this works as a commit message:
+# Follows standard git commit syntax ("fix: ...") and grounds the panic in a relatable
+# Monday routine (waking an idle cluster with health checks), concluding with a sharp,
+# punchy reversal ("successfully DDoS'd it back to sleep") that lands in one glance.
 ENTRY: str = (
     "fix: the Monday morning health check sent 50,000 pings to verify the cluster was awake and successfully DDoS'd it back to sleep"
 )
@@ -25,25 +31,27 @@ def validate_entry(text: str) -> None:
     assert len(encoded) >= 1, "UTF-8 byte length must be at least 1"
 
 
+def write_entry(text: str, output_path: Path | None = None) -> Path:
+    """Write validated entry to disk, creating destination directories if needed."""
+    if output_path is None:
+        output_dir = Path(os.environ.get("OUTPUT_DIR", "/output"))
+        output_path = output_dir / "entry.txt"
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(text + "\n")
+
+    # Read back and re-verify persistence
+    persisted = output_path.read_text(encoding="utf-8").rstrip("\r\n")
+    validate_entry(persisted)
+    assert persisted == text, "Persisted file content does not match entry"
+    return output_path
+
+
 def main() -> None:
     validate_entry(ENTRY)
-
-    output_dir_str = os.environ.get("OUTPUT_DIR", "/output")
-    output_dir = Path(output_dir_str)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    output_file = output_dir / "entry.txt"
-    with open(output_file, "w", encoding="utf-8") as f:
-        f.write(ENTRY + "\n")
-
-    # Read back and re-verify
-    written = output_file.read_text(encoding="utf-8")
-    line = written.rstrip("\r\n")
-    validate_entry(line)
-    assert line == ENTRY, "Written output must match ENTRY"
-
-    # Print exactly that one line to stdout
-    print(line)
+    write_entry(ENTRY)
+    print(ENTRY)
 
 
 if __name__ == "__main__":
